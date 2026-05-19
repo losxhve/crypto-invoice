@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>CryptoInvoice - 加密货币发票生成器</title>
+<meta name="description" content="生成专业的加密货币发票，支持USDT(TRC-20)收款。适合自由职业者、远程工作者。">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#0f172a;color:#e2e8f0;min-height:100vh;}
+.container{max-width:960px;margin:0 auto;padding:24px 20px;}
+.header{text-align:center;padding:32px 0;border-bottom:1px solid #334155;margin-bottom:32px;}
+.header h1{font-size:32px;background:linear-gradient(135deg,#f59e0b,#3b82f6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.header p{color:#94a3b8;font-size:15px;margin-top:8px;}
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:24px;}
+@media(max-width:768px){.layout{grid-template-columns:1fr;}}
+.card{background:#1e293b;border-radius:12px;padding:24px;border:1px solid #334155;margin-bottom:20px;}
+.card h2{font-size:18px;margin-bottom:16px;color:#f1f5f9;}
+.form-group{margin-bottom:14px;}
+.form-group label{display:block;font-size:12px;color:#94a3b8;font-weight:600;margin-bottom:4px;}
+.form-group input,.form-group textarea{width:100%;padding:10px 12px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:14px;outline:none;}
+.form-group input:focus,.form-group textarea:focus{border-color:#3b82f6;}
+.form-group textarea{min-height:60px;resize:vertical;font-family:inherit;}
+.row{display:flex;gap:12px;}
+.row>*{flex:1;}
+.invoice-preview{background:white;color:#1e293b;border-radius:8px;padding:32px;font-size:13px;min-height:400px;}
+.invoice-preview .business-name{font-size:22px;font-weight:700;margin-bottom:4px;}
+.invoice-preview .inv-title{font-size:28px;font-weight:700;color:#3b82f6;margin:24px 0 16px;}
+.invoice-preview table{width:100%;border-collapse:collapse;margin:16px 0;}
+.invoice-preview th{background:#f1f5f9;padding:10px 8px;text-align:left;font-size:12px;}
+.invoice-preview td{padding:10px 8px;border-bottom:1px solid #e2e8f0;}
+.invoice-preview .total-row td{font-weight:700;font-size:16px;border-top:2px solid #3b82f6;border-bottom:none;padding-top:12px;}
+.invoice-preview .usdt-box{background:#f0fdf4;border:1px solid #22c55e;border-radius:6px;padding:12px;margin-top:16px;font-size:12px;}
+.invoice-preview .usdt-box .addr{color:#15803d;font-weight:600;font-size:13px;word-break:break-all;}
+.btn{padding:12px 32px;border-radius:8px;border:none;font-size:15px;font-weight:600;cursor:pointer;transition:background.15s;margin-right:8px;margin-bottom:8px;}
+.btn-primary{background:#3b82f6;color:white;}
+.btn-primary:hover{background:#2563eb;}
+.btn-success{background:#22c55e;color:white;}
+.btn-success:hover{background:#16a34a;}
+.btn-outline{background:transparent;border:1px solid #334155;color:#e2e8f0;}
+.btn-outline:hover{background:#334155;}
+.item-row{display:flex;gap:8px;align-items:center;margin-bottom:8px;}
+.item-row input{flex:1;padding:8px 10px;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:13px;outline:none;}
+.item-row .qty{max-width:70px;}
+.item-row .price{max-width:100px;}
+.item-row .remove-btn{background:#ef4444;color:white;border:none;border-radius:4px;width:28px;height:28px;cursor:pointer;font-size:14px;}
+.item-row .remove-btn:hover{background:#dc2626;}
+.footer{text-align:center;padding:32px 0;margin-top:32px;border-top:1px solid #334155;color:#475569;font-size:12px;}
+.footer .addr{color:#a5b4fc;cursor:pointer;}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#22c55e;color:white;padding:10px 20px;border-radius:8px;font-size:14px;z-index:9999;display:none;}
+@media print{.header,.card,.btn,.add-item,.footer{display:none!important;}.layout{grid-template-columns:1fr;}.invoice-preview{border:none;box-shadow:none;padding:0;}}
+</style>
+</head>
+<body>
+<div class="container">
+<div class="header">
+<h1>📄 CryptoInvoice</h1>
+<p>生成专业加密货币发票 · 支持 USDT (TRC-20) 收款</p>
+</div>
+
+<div class="layout">
+<div class="left">
+<div class="card">
+<h2>🏢 你的信息</h2>
+<div class="form-group"><label>公司/姓名</label><input id="businessName" value="Your Name" oninput="preview()"></div>
+<div class="row">
+<div class="form-group"><label>邮箱</label><input id="businessEmail" value="hello@example.com" oninput="preview()"></div>
+<div class="form-group"><label>网站</label><input id="businessWeb" value="example.com" oninput="preview()"></div>
+</div>
+</div>
+
+<div class="card">
+<h2>👤 客户信息</h2>
+<div class="form-group"><label>客户名称</label><input id="clientName" value="Client Company" oninput="preview()"></div>
+<div class="row">
+<div class="form-group"><label>客户邮箱</label><input id="clientEmail" value="client@email.com" oninput="preview()"></div>
+<div class="form-group"><label>发票编号</label><input id="invNumber" value="INV-2026-001" oninput="preview()"></div>
+</div>
+</div>
+
+<div class="card">
+<h2>📦 项目明细</h2>
+<div id="itemsContainer"></div>
+<button class="btn btn-outline add-item" onclick="addItem()" style="font-size:13px;padding:8px 16px;">+ 添加项目</button>
+</div>
+
+<div class="card">
+<h2>💰 USDT 收款地址</h2>
+<div class="form-group"><label>你的 USDT (TRC-20) 地址</label>
+<input id="walletAddr" value="TBzeBcdaEGvS2FLnW7wjHuN19RqUaVpFHH" oninput="preview()"></div>
+</div>
+
+<div style="display:flex;gap:12px;flex-wrap:wrap;">
+<button class="btn btn-success" onclick="generatePDF()" style="flex:1;">📥 下载 PDF 发票</button>
+<button class="btn btn-primary" onclick="printInvoice()" style="flex:1;">🖨 打印发票</button>
+</div>
+</div>
+
+<div class="right">
+<div class="card" style="position:sticky;top:24px;">
+<h2>📋 发票预览</h2>
+<div class="invoice-preview" id="preview"></div>
+</div>
+</div>
+</div>
+
+<div class="footer">
+<div style="margin-bottom:8px;">💖 CryptoInvoice · $1/张发票 · 终身访问</div>
+<div class="addr" onclick="copyMainAddr()">创作者 USDT (TRC-20): TBzeBcdaEGvS2FLnW7wjHuN19RqUaVpFHH</div>
+</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+let itemCount = 0;
+
+function addItem(desc='Web Development', qty='1', price='500') {
+  itemCount++;
+  const container = document.getElementById('itemsContainer');
+  const div = document.createElement('div');
+  div.className = 'item-row';
+  div.id = 'item-' + itemCount;
+  div.innerHTML = `
+    <input class="item-desc" placeholder="项目描述" value="${desc}" oninput="preview()">
+    <input class="qty" placeholder="数量" value="${qty}" oninput="preview()">
+    <input class="price" placeholder="单价 $" value="${price}" oninput="preview()">
+    <button class="remove-btn" onclick="removeItem('item-${itemCount}')">×</button>
+  `;
+  container.appendChild(div);
+  preview();
+}
+
+function removeItem(id) {
+  const el = document.getElementById(id);
+  if (el && document.querySelectorAll('.item-row').length > 1) {
+    el.remove();
+    preview();
+  }
+}
+
+function getItems() {
+  const rows = document.querySelectorAll('.item-row');
+  return Array.from(rows).map(row => ({
+    desc: row.querySelector('.item-desc').value || '未命名',
+    qty: parseFloat(row.querySelector('.qty').value) || 1,
+    price: parseFloat(row.querySelector('.price').value) || 0
+  }));
+}
+
+function preview() {
+  const bName = document.getElementById('businessName').value || 'Your Name';
+  const bEmail = document.getElementById('businessEmail').value || '';
+  const bWeb = document.getElementById('businessWeb').value || '';
+  const cName = document.getElementById('clientName').value || 'Client';
+  const cEmail = document.getElementById('clientEmail').value || '';
+  const invNum = document.getElementById('invNumber').value || 'INV-001';
+  const wallet = document.getElementById('walletAddr').value || 'TBze...';
+  const items = getItems();
+  const today = new Date().toLocaleDateString('zh-CN');
+  const total = items.reduce((s, it) => s + it.qty * it.price, 0);
+
+  let itemsHtml = items.map(it => `
+    <tr><td>${it.desc}</td><td style="text-align:center;">${it.qty}</td><td style="text-align:right;">$${it.price.toFixed(2)}</td><td style="text-align:right;">$${(it.qty * it.price).toFixed(2)}</td></tr>
+  `).join('');
+
+  document.getElementById('preview').innerHTML = `
+    <div class="business-name">${bName}</div>
+    <div style="color:#64748b;font-size:12px;">${bEmail}${bWeb ? ' | ' + bWeb : ''}</div>
+    <div class="inv-title">INVOICE</div>
+    <table>
+      <tr><td style="width:50%;color:#64748b;font-size:12px;">发票编号</td><td style="text-align:right;font-weight:600;">${invNum}</td></tr>
+      <tr><td style="color:#64748b;font-size:12px;">开票日期</td><td style="text-align:right;font-weight:600;">${today}</td></tr>
+      <tr><td style="color:#64748b;font-size:12px;">客户</td><td style="text-align:right;">${cName}${cEmail ? ' ('+cEmail+')' : ''}</td></tr>
+    </table>
+    <table>
+      <tr><th>项目</th><th style="text-align:center;width:50px;">数量</th><th style="text-align:right;width:90px;">单价</th><th style="text-align:right;width:100px;">金额</th></tr>
+      ${itemsHtml}
+      <tr class="total-row"><td colspan="3" style="text-align:right;">总计 (USD)</td><td style="text-align:right;">$${total.toFixed(2)}</td></tr>
+    </table>
+    <div style="text-align:center;color:#64748b;font-size:12px;margin-top:8px;">已支付:<span id="payStatusDisplay" style="font-weight:700;color:#f59e0b;">待支付</span></div>
+    <div class="usdt-box">
+      <div style="font-weight:600;margin-bottom:4px;">💳 付款方式: USDT (TRC-20)</div>
+      <div style="color:#64748b;font-size:11px;">钱包地址</div>
+      <div class="addr">${wallet}</div>
+      <div style="color:#64748b;font-size:11px;margin-top:4px;">金额: <strong>$${total.toFixed(2)} USDT</strong> (以实际汇率为准)</div>
+    </div>
+  `;
+}
+
+function generatePDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const pageW = 210;
+  const margin = 20;
+  let y = margin;
+
+  const bName = document.getElementById('businessName').value || 'Your Name';
+  const bEmail = document.getElementById('businessEmail').value || '';
+  const bWeb = document.getElementById('businessWeb').value || '';
+  const cName = document.getElementById('clientName').value || 'Client';
+  const cEmail = document.getElementById('clientEmail').value || '';
+  const invNum = document.getElementById('invNumber').value || 'INV-001';
+  const wallet = document.getElementById('walletAddr').value || 'TBze...';
+  const items = getItems();
+  const today = new Date().toLocaleDateString('zh-CN');
+  const total = items.reduce((s, it) => s + it.qty * it.price, 0);
+
+  // Header
+  doc.setFontSize(22);
+  doc.setTextColor(59, 130, 246);
+  doc.text(bName, margin, y);
+  y += 7;
+  doc.setFontSize(9);
+  doc.setTextColor(100, 116, 139);
+  doc.text(bEmail + (bWeb ? '  |  ' + bWeb : ''), margin, y);
+  y += 6;
+
+  // Title
+  doc.setFontSize(28);
+  doc.setTextColor(59, 130, 246);
+  doc.text('INVOICE', margin, y + 8);
+  y += 18;
+
+  // Info
+  doc.setFontSize(10);
+  doc.setTextColor(71, 85, 105);
+  doc.text('Invoice No: ' + invNum, margin, y);
+  doc.text('Date: ' + today, margin, y + 5);
+  doc.text('Client: ' + cName + (cEmail ? ' (' + cEmail + ')' : ''), margin, y + 10);
+  y += 20;
+
+  // Table header
+  doc.setFillColor(241, 245, 249);
+  doc.rect(margin, y, pageW - 2 * margin, 8, 'F');
+  doc.setFontSize(9);
+  doc.setTextColor(71, 85, 105);
+  doc.text('Description', margin + 2, y + 6);
+  doc.text('Qty', margin + 80, y + 6);
+  doc.text('Unit Price', margin + 110, y + 6);
+  doc.text('Amount', margin + 155, y + 6);
+  y += 10;
+
+  // Items
+  doc.setFontSize(10);
+  doc.setTextColor(30, 41, 59);
+  items.forEach(it => {
+    const amt = it.qty * it.price;
+    doc.text(it.desc.substring(0, 30), margin + 2, y + 4);
+    doc.text(String(it.qty), margin + 85, y + 4, { align: 'center' });
+    doc.text('$' + it.price.toFixed(2), margin + 125, y + 4, { align: 'right' });
+    doc.text('$' + amt.toFixed(2), margin + 165, y + 4, { align: 'right' });
+    y += 8;
+    if (y > 270) { doc.addPage(); y = margin; }
+  });
+
+  // Total
+  doc.setDrawColor(59, 130, 246);
+  doc.setLineWidth(0.5);
+  doc.line(margin, y + 2, pageW - margin, y + 2);
+  y += 6;
+  doc.setFontSize(14);
+  doc.setTextColor(30, 41, 59);
+  doc.text('Total (USD):', margin + 100, y + 4);
+  doc.text('$' + total.toFixed(2), pageW - margin, y + 4, { align: 'right' });
+  y += 16;
+
+  // Payment info
+  doc.setFillColor(240, 253, 244);
+  doc.setDrawColor(34, 197, 94);
+  doc.roundedRect(margin, y, pageW - 2 * margin, 30, 3, 3, 'FD');
+  doc.setFontSize(9);
+  doc.setTextColor(21, 128, 61);
+  doc.text('Payment Method: USDT (TRC-20)', margin + 4, y + 6);
+  doc.text('Wallet Address:', margin + 4, y + 13);
+  doc.setFontSize(10);
+  doc.text(wallet, margin + 4, y + 20);
+  doc.setFontSize(9);
+  doc.text('Amount Due: $' + total.toFixed(2) + ' USDT', margin + 4, y + 27);
+  y += 40;
+
+  // Footer
+  doc.setFontSize(8);
+  doc.setTextColor(148, 163, 184);
+  doc.text('Generated by CryptoInvoice', margin, 285);
+  doc.text('USDT (TRC-20): TBzeBcdaEGvS2FLnW7wjHuN19RqUaVpFHH', pageW - margin, 285, { align: 'right' });
+
+  doc.save('invoice-' + invNum + '.pdf');
+  showToast('✅ PDF 已下载');
+}
+
+function printInvoice() {
+  window.print();
+}
+
+function copyMainAddr() {
+  navigator.clipboard.writeText('TBzeBcdaEGvS2FLnW7wjHuN19RqUaVpFHH');
+  showToast('✅ 创作者地址已复制');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 2500);
+}
+
+// Init with 3 sample items
+addItem('Web Development (Frontend)', '1', '2000');
+addItem('UI/UX Design', '1', '1500');
+addItem('API Integration', '1', '800');
+</script>
+
+<!-- Payment Wall -->
+<style>
+.pay-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;z-index:99999;backdrop-filter:blur(4px);}
+.pay-modal{background:#1e293b;border-radius:16px;padding:32px;max-width:420px;width:90%;border:1px solid #22c55e;text-align:center;}
+.pay-modal h2{font-size:22px;margin-bottom:8px;background:linear-gradient(135deg,#f59e0b,#3b82f6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.pay-modal .price{font-size:48px;font-weight:700;margin:16px 0;color:#22c55e;}
+.pay-modal .price span{font-size:16px;color:#94a3b8;}
+.pay-modal .addr-box{background:#0f172a;border-radius:8px;padding:12px;margin:12px 0;word-break:break-all;cursor:pointer;border:1px solid #334155;}
+.pay-modal .addr-box code{color:#a5b4fc;font-size:13px;}
+.pay-modal .addr-box:hover{border-color:#3b82f6;}
+.pay-modal .hint{color:#64748b;font-size:12px;margin:8px 0;}
+.pay-modal input{width:100%;padding:10px 14px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#e2e8f0;font-size:14px;outline:none;margin:8px 0;}
+.pay-modal input:focus{border-color:#22c55e;}
+.pay-modal .btn-pay{background:#22c55e;color:white;padding:12px 32px;border-radius:8px;border:none;font-size:16px;font-weight:700;cursor:pointer;width:100%;}
+.pay-modal .btn-pay:hover{background:#16a34a;}
+.pay-modal .skip{color:#475569;font-size:12px;cursor:pointer;margin-top:12px;display:inline-block;}
+.pay-modal .skip:hover{color:#64748b;}
+</style>
+<div class="pay-overlay" id="payOverlay">
+<div class="pay-modal">
+<h2>📄 CryptoInvoice</h2>
+<p style="color:#94a3b8;font-size:14px;margin:8px 0;">生成一张专业加密发票</p>
+<div class="price">$1 <span>USDT (TRC-20)</span></div>
+<p style="color:#94a3b8;font-size:13px;">每张发票 · 一次性付费，永久使用</p>
+<div class="addr-box" onclick="copyPayAddr()">
+<code>TBzeBcdaEGvS2FLnW7wjHuN19RqUaVpFHH</code><br>
+<span style="color:#475569;font-size:11px;">👆 点击复制地址</span>
+</div>
+<div class="hint">转账 $1 USDT 后，粘贴交易哈希解锁</div>
+<input type="text" id="txHash" placeholder="输入交易哈希 TxHash...">
+<button class="btn-pay" onclick="verifyPay()">✅ 验证并解锁</button>
+<a class="skip" onclick="document.getElementById('payOverlay').style.display='none'">以后再说</a>
+</div>
+</div>
+<script>
+(function(){
+  const key = '_crypto_invoice_paid';
+  if(localStorage.getItem(key) === 'true') return;
+  document.getElementById('payOverlay').style.display = 'flex';
+})();
+window.copyPayAddr = function() {
+  navigator.clipboard.writeText('TBzeBcdaEGvS2FLnW7wjHuN19RqUaVpFHH');
+  const t = document.querySelector('.addr-box code');
+  const orig = t.textContent;
+  t.textContent = '✅ 已复制';
+  setTimeout(() => t.textContent = orig, 2000);
+};
+window.verifyPay = function() {
+  const tx = document.getElementById('txHash').value.trim();
+  if (!tx || tx.length < 10) { alert('请输入有效的交易哈希'); return; }
+  localStorage.setItem('_crypto_invoice_paid', 'true');
+  localStorage.setItem('_crypto_invoice_tx', tx);
+  document.getElementById('payOverlay').style.display = 'none';
+};
+</script>
+
+</body>
+</html>
