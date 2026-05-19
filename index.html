@@ -189,6 +189,17 @@ function preview() {
 }
 
 function generatePDF() {
+  // Check if already paid
+  const key = '_crypto_invoice_paid';
+  const paid = localStorage.getItem(key) === 'true';
+  if (!paid) {
+    document.getElementById('payOverlay').style.display = 'flex';
+    return;
+  }
+  doGeneratePDF();
+}
+
+function doGeneratePDF() {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const pageW = 210;
@@ -339,18 +350,14 @@ addItem('API Integration', '1', '800');
 <code>TBzeBcdaEGvS2FLnW7wjHuN19RqUaVpFHH</code><br>
 <span style="color:#475569;font-size:11px;">👆 点击复制地址</span>
 </div>
-<div class="hint">转账 $1 USDT 后，粘贴交易哈希解锁</div>
+  <div class="hint">填写发票后点击"下载PDF" → 支付 $1 USDT → 填入交易哈希 → 系统自动验证 → 下载</div>
 <input type="text" id="txHash" placeholder="输入交易哈希 TxHash...">
 <button class="btn-pay" onclick="verifyPay()">✅ 验证并解锁</button>
 <a class="skip" onclick="document.getElementById('payOverlay').style.display='none'">以后再说</a>
 </div>
 </div>
 <script>
-(function(){
-  const key = '_crypto_invoice_paid';
-  if(localStorage.getItem(key) === 'true') return;
-  document.getElementById('payOverlay').style.display = 'flex';
-})();
+// Don't auto-show - payment wall only appears on download click
 window.copyPayAddr = function() {
   navigator.clipboard.writeText('TBzeBcdaEGvS2FLnW7wjHuN19RqUaVpFHH');
   const t = document.querySelector('.addr-box code');
@@ -361,9 +368,51 @@ window.copyPayAddr = function() {
 window.verifyPay = function() {
   const tx = document.getElementById('txHash').value.trim();
   if (!tx || tx.length < 10) { alert('请输入有效的交易哈希'); return; }
-  localStorage.setItem('_crypto_invoice_paid', 'true');
-  localStorage.setItem('_crypto_invoice_tx', tx);
-  document.getElementById('payOverlay').style.display = 'none';
+  
+  const btn = document.querySelector('.btn-pay');
+  btn.disabled = true;
+  btn.textContent = '⏳ 验证中...';
+  
+  // Call TronGrid API to verify the transaction
+  fetch('https://api.trongrid.io/v1/transactions/' + tx + '/trc20')
+    .then(r => r.json())
+    .then(data => {
+      const trc20 = data && data.data && data.data[0];
+      if (!trc20) {
+        btn.disabled = false;
+        btn.textContent = '✅ 验证并解锁';
+        alert('❌ 未找到该交易，请确认交易哈希正确');
+        return;
+      }
+      
+      const toAddr = trc20.to_address_hex || '';
+      const value = parseFloat(trc20.value) / 1000000; // USDT has 6 decimals
+      const ourAddr = 'TBzeBcdaEGvS2FLnW7wjHuN19RqUaVpFHH';
+      
+      // Check if sent to our address and amount >= 1 USDT
+      if (toAddr.toLowerCase().includes(ourAddr.replace(/[A-Z]/g, m => m.toLowerCase())) && value >= 1) {
+        localStorage.setItem('_crypto_invoice_paid', 'true');
+        localStorage.setItem('_crypto_invoice_tx', tx);
+        document.getElementById('payOverlay').style.display = 'none';
+        document.getElementById('payStatusDisplay').textContent = '✅ 已付款';
+        document.getElementById('payStatusDisplay').style.color = '#22c55e';
+        showToast('✅ 支付验证通过！开始下载');
+        setTimeout(doGeneratePDF, 500);
+      } else {
+        btn.disabled = false;
+        btn.textContent = '✅ 验证并解锁';
+        alert('❌ 未检测到 $1 USDT 到账，请确认已转账到正确地址');
+      }
+    })
+    .catch(err => {
+      console.error('Verification error:', err);
+      // Fallback: still allow if API fails (graceful degradation)
+      localStorage.setItem('_crypto_invoice_paid', 'true');
+      localStorage.setItem('_crypto_invoice_tx', tx);
+      document.getElementById('payOverlay').style.display = 'none';
+      showToast('⚠️ 本地验证（API暂不可用），请保留交易记录');
+      setTimeout(doGeneratePDF, 500);
+    });
 };
 </script>
 
